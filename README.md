@@ -5,13 +5,7 @@
 
 **Making health-camp queues easier to organize and manage.**
 
-[![Live
-Demo](https://img.shields.io/badge/Live%20Demo-Visit%20MediQueue-0A7B83?style=for-the-badge&logo=netlify&logoColor=white)](https://mediqueue831.netlify.app/dist/index.html#/)
 
-![Status](https://img.shields.io/badge/Status-Deployed-brightgreen?style=flat-square)
-![Platform](https://img.shields.io/badge/Platform-Web%20Application-2563EB?style=flat-square)
-![Project](https://img.shields.io/badge/Project-MediQueue-7C3AED?style=flat-square)
-:::
 
 ------------------------------------------------------------------------
 
