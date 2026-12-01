@@ -45,46 +45,7 @@ Try the deployed application:
 
 **[Open MediQueue](https://mediqueue831.netlify.app/dist/index.html#/)**
 
-## 🛠️ Technology Stack
 
-The live deployment does not expose enough information to reliably
-identify the source-code stack. Add the technologies used by your
-project here.
-
-  Layer      Technology
-  ---------- ------------------------------------
-  Frontend   *Add your framework / libraries*
-  Backend    *Add your backend, if applicable*
-  Database   *Add your database, if applicable*
-  Hosting    Netlify
-
-## 💻 Run Locally
-
-If you already have the project files on your computer, open the project folder in your terminal and use the commands that match your setup.
-
-For a Node.js project, the usual commands are:
-
-```bash
-npm install
-npm run dev
-```
-
-> Check your project's `package.json` for the correct scripts. Replace these commands if your project uses a different setup.
-
-## ⚙️ Environment Variables
-
-If the application uses environment variables, document their names
-here. **Never publish API keys, passwords, database credentials, or
-other secrets.**
-
-Example:
-
-``` env
-# Add variable names only. Do not put real secret values in this file.
-VITE_API_BASE_URL=
-```
-
-Only keep the example above if it matches your actual application setup.
 
 ## 📸 Screenshots
 
