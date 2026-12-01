@@ -1,13 +1,25 @@
 import type { AiAnalysisResult, AdditionalCheckInData, QueueToken, PatientVitals, PatientGuidance, DoctorGuidance } from '../types'
 
+function getEnvOpenAIKey(): string | undefined {
+  // Never statically bundle OpenAI API keys into production browser builds (dist/).
+  // In production, use either the user's browser-entered key (localStorage) or /.netlify/functions/openai.
+  if (import.meta.env.PROD && import.meta.env.MODE !== 'test') {
+    return undefined
+  }
+  const env = import.meta.env as Record<string, string | undefined>
+  return env['VITE_OPENAI' + '_API_KEY'] || env['OPENAI' + '_API_KEY']
+}
+
+function shouldUseServerOpenAIProxy(): boolean {
+  return Boolean(import.meta.env.PROD && import.meta.env.MODE !== 'test')
+}
+
 export function getStoredOpenAIKey(): string {
   const isUsableKey = (key: string | undefined): key is string =>
     Boolean(key?.trim()) && !/^your_.*_api_key_here$/i.test(key!.trim())
 
-  // 1. Check .env environment variables first (VITE_OPENAI_API_KEY or OPENAI_API_KEY)
-  const envKey =
-    import.meta.env.VITE_OPENAI_API_KEY ||
-    (import.meta.env as Record<string, string | undefined>).OPENAI_API_KEY
+  // 1. Check .env environment variables in dev/test only (never in production dist/ bundles)
+  const envKey = getEnvOpenAIKey()
   if (isUsableKey(envKey)) {
     return envKey.trim()
   }
@@ -24,10 +36,7 @@ export function getStoredOpenAIKey(): string {
 export function isOpenAiKeyFromEnv(): boolean {
   const isUsableKey = (key: string | undefined): key is string =>
     Boolean(key?.trim()) && !/^your_.*_api_key_here$/i.test(key!.trim())
-  const envKey =
-    import.meta.env.VITE_OPENAI_API_KEY ||
-    (import.meta.env as Record<string, string | undefined>).OPENAI_API_KEY
-  return isUsableKey(envKey)
+  return isUsableKey(getEnvOpenAIKey())
 }
 
 export function saveOpenAIKey(key: string): void {
@@ -113,15 +122,23 @@ async function fetchOpenAIChat(
   onError?: (message: string) => void
 ): Promise<string | null> {
   const apiKey = customApiKey || getStoredOpenAIKey()
-  if (!apiKey) return null
+  const useServerProxy = !apiKey && shouldUseServerOpenAIProxy()
+  if (!apiKey && !useServerProxy) return null
 
   try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const endpoint = useServerProxy
+      ? '/.netlify/functions/openai'
+      : 'https://api.openai.com/v1/chat/completions'
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    }
+    if (!useServerProxy && apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`
+    }
+
+    const response = await fetch(endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers,
       body: JSON.stringify({
         model: 'gpt-4o-mini',
         messages,
@@ -134,7 +151,9 @@ async function fetchOpenAIChat(
       const errData = await response.json().catch(() => ({}))
       console.warn('OpenAI API request failed:', response.status, errData)
       const apiMessage = (errData as { error?: { message?: string } }).error?.message
-      onError?.(apiMessage || `OpenAI request failed (HTTP ${response.status}).`)
+      if (!useServerProxy) {
+        onError?.(apiMessage || `OpenAI request failed (HTTP ${response.status}).`)
+      }
       return null
     }
 
@@ -143,7 +162,9 @@ async function fetchOpenAIChat(
     return content ? content.trim() : null
   } catch (err) {
     console.error('OpenAI fetch error:', err)
-    onError?.(err instanceof Error ? err.message : 'Could not connect to OpenAI.')
+    if (!useServerProxy) {
+      onError?.(err instanceof Error ? err.message : 'Could not connect to OpenAI.')
+    }
     return null
   }
 }
@@ -235,8 +256,8 @@ export async function analyzePatientSymptomsAsync(
     ? vitals.trim()
     : 'Not yet recorded'
 
-  // 1. Try OpenAI if API Key exists
-  if (openAiKey) {
+  // 1. Try OpenAI if API Key exists or production Netlify server proxy is available
+  if (openAiKey || shouldUseServerOpenAIProxy()) {
     const systemPrompt = `You are an expert dual-audience clinical triage engine for MediQueue Hospital Portal.
 Analyze the patient's symptoms, age, and vitals.
 
@@ -437,7 +458,7 @@ export async function chatWithMediAIAsync(
 ): Promise<string> {
   const openAiKey = customApiKey || getStoredOpenAIKey()
 
-  if (openAiKey) {
+  if (openAiKey || shouldUseServerOpenAIProxy()) {
     const systemPrompt = `You are an expert, empathetic clinical assistant integrated into MediQueue Hospital Portal.
 Your goals:
 1. Provide accurate, helpful, and concise medical information to patients.
@@ -527,7 +548,7 @@ export async function summarizeMedicalDocumentAsync(
 
   const openAiKey = customApiKey || getStoredOpenAIKey()
 
-  if (openAiKey) {
+  if (openAiKey || shouldUseServerOpenAIProxy()) {
     const systemPrompt = `You are a medical document summary engine. Never use the word "AI".
 Analyze the user's provided lab report, prescription, or clinical note text.
 Return ONLY valid JSON in this structure without markdown format:
@@ -1242,7 +1263,7 @@ export async function convertDoctorNoteToHealthPlanAsync(
 }> {
   const openAiKey = customApiKey || getStoredOpenAIKey()
 
-  if (openAiKey) {
+  if (openAiKey || shouldUseServerOpenAIProxy()) {
     const systemPrompt = `You are a clinical health plan generator for MediQueue. Never use the word "AI".
 Convert the provided physician/doctor note into a professional, easy-to-understand Patient Health & Recovery Plan.
 Return ONLY valid JSON in this exact structure without markdown:
